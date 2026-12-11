@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>绣花断线补绣台 · Tajima DST 落针定位与补绣下载</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M8 22 L16 8 L24 22' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='8' r='2.2' fill='%23fbbf24'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="rgba(255,255,255,0.14)" />
+          <path d="M7 23 L16 7 L25 23" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="16" cy="7" r="2.4" fill="#fbbf24" />
+          <path d="M11 23 H21" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+        <div>
+          <h1>绣花断线补绣台</h1>
+          <p class="subtitle">Tajima DST 平绣 · 落针数定位原针号 / 色段 · 生成可直接上机的补绣 DST</p>
+        </div>
+      </div>
+      <div class="badges">
+        <span class="badge">网页上传</span>
+        <span class="badge">针号 / 色段可见</span>
+        <span class="badge">补绣 DST 下载</span>
+        <span class="badge badge-accent">Docker Compose</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <ol class="steps" aria-label="操作流程">
+      <li><span class="step-no">1</span>上传 Tajima DST 花样</li>
+      <li class="step-sep" aria-hidden="true">→</li>
+      <li><span class="step-no">2</span>填入停机前落针数</li>
+      <li class="step-sep" aria-hidden="true">→</li>
+      <li><span class="step-no">3</span>查看下一针针号与色段</li>
+      <li class="step-sep" aria-hidden="true">→</li>
+      <li><span class="step-no">4</span>下载补绣 DST 上机续绣</li>
+    </ol>
+
+    <div class="layout">
+      <!-- ================= 左列：输入 ================= -->
+      <section class="col-left">
+        <div class="card">
+          <h2 class="card-title"><span class="title-dot"></span>1 · 上传花样</h2>
+          <div id="dropzone" class="dropzone" role="button" tabindex="0"
+               aria-label="选择或拖入 DST 花样文件">
+            <svg viewBox="0 0 48 48" class="dz-icon" aria-hidden="true">
+              <path d="M24 30 V10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M15 19 L24 10 L33 19" stroke="currentColor" stroke-width="2.4" fill="none"
+                    stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M9 30 V38 a3 3 0 0 0 3 3 h24 a3 3 0 0 0 3-3 v-8"
+                    stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+            </svg>
+            <p class="dz-text">点击选择，或把 <strong>.dst</strong> 花样拖到这里</p>
+            <p class="dz-hint">支持 Tajima DST（512 字节头 + 3 字节针步记录）；文件仅在本次请求中处理，服务不保存任何花样或历史。</p>
+            <input type="file" id="fileInput" accept=".dst,application/octet-stream" hidden />
+          </div>
+          <div id="fileInfo" class="file-info" hidden>
+            <div class="file-info-row">
+              <svg viewBox="0 0 24 24" class="file-ico" aria-hidden="true"><path d="M6 2h8l4 4v16H6z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14 2v4h4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+              <div class="file-meta">
+                <p id="fileName" class="file-name"></p>
+                <p id="fileSize" class="file-size"></p>
+              </div>
+              <button type="button" id="clearFileBtn" class="icon-btn" title="移除文件" aria-label="移除文件">✕</button>
+            </div>
+            <div id="provenanceBadge" class="prov-badge" hidden></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title"><span class="title-dot"></span>2 · 停机前落针数</h2>
+          <label class="count-label" for="needleCount">已完成的落针数（针）</label>
+          <div class="count-input-row">
+            <button type="button" id="countMinus" class="count-step" aria-label="减少">−</button>
+            <input type="number" id="needleCount" value="0" min="0" step="1" inputmode="numeric" />
+            <button type="button" id="countPlus" class="count-step" aria-label="增加">＋</button>
+            <button type="button" id="analyzeBtn" class="btn btn-primary">分析</button>
+          </div>
+          <p class="count-hint">
+            口径：从该文件第一针开始，<strong>已完成的普通落针条数</strong>；
+            抬针跳针、换色、结束指令不计落针。填入 K 后，下一针即该文件第 K+1 针。
+          </p>
+          <div id="presetChips" class="chips" aria-label="快捷断点"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title"><span class="title-dot"></span>随附样例与截断副本</h2>
+          <div id="sampleList" class="sample-list">
+            <p class="muted">正在加载样例清单…</p>
+          </div>
+        </div>
+
+        <div class="card info-card">
+          <h2 class="card-title"><span class="title-dot"></span>再次断线怎么办</h2>
+          <p class="small">
+            下载的补绣 DST 已在 512 字节头部写入 <code>GSB-BASE-NEEDLE</code> 与
+            <code>GSB-BASE-SEGMENT</code>，记录它的第一针对应<strong>原花样的针号与色段</strong>。
+            把这份补绣件拿到另一台没有原档、没有历史记录的补绣台，上传并填入<strong>本轮落针数</strong>，
+            即可继续按原花样针号 / 色段生成下一段补绣件，可反复链式续绣。
+          </p>
+        </div>
+      </section>
+
+      <!-- ================= 右列：结果 ================= -->
+      <section class="col-right">
+        <div id="errorPanel" class="card error-card" hidden role="alert">
+          <div class="error-head">
+            <span class="error-icon" aria-hidden="true">!</span>
+            <div>
+              <h2 id="errorTitle">花样无法处理</h2>
+              <p id="errorMessage" class="error-message"></p>
+            </div>
+          </div>
+          <div id="truncationBox" class="trunc-box" hidden>
+            <h3>截断位置</h3>
+            <table class="pos-table">
+              <tbody id="posTableBody"></tbody>
+            </table>
+            <p class="error-note">本次请求<strong>不生成补绣件、没有可下载文件</strong>。本服务无状态，处理完本文件后可直接上传其他完好花样继续。</p>
+          </div>
+          <button type="button" class="btn btn-ghost" id="errorClearBtn">重新选择完好花样</button>
+        </div>
+
+        <div id="emptyState" class="card empty-state">
+          <svg viewBox="0 0 120 90" class="empty-art" aria-hidden="true">
+            <path d="M10 70 L35 40 L55 58 L80 25 L110 60" fill="none" stroke="#94a3b8" stroke-width="3"
+                  stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 7"/>
+            <circle cx="10" cy="70" r="5" fill="#0f766e"/>
+            <circle cx="110" cy="60" r="5" fill="#e53935"/>
+            <circle cx="80" cy="25" r="6" fill="none" stroke="#f59e0b" stroke-width="3"/>
+          </svg>
+          <h2>上传花样并填入落针数</h2>
+          <p>这里会显示下一针在原花样里的<strong>针号</strong>与<strong>色段号</strong>、
+             针迹预览与接针路径，并提供补绣 DST 下载。</p>
+          <p class="muted">可先使用左侧「随附样例」中的 <code>demo_flat.dst</code> 一键体验。</p>
+        </div>
+
+        <div id="resultPanel" hidden>
+          <div class="card plan-card">
+            <div class="plan-head">
+              <h2 class="card-title"><span class="title-dot"></span>接针方案</h2>
+              <span id="planStatus" class="status-pill"></span>
+            </div>
+            <div class="stat-grid">
+              <div class="stat stat-needle">
+                <p class="stat-label">下一针 · 原花样针号</p>
+                <p class="stat-value"><span id="nextNeedle">–</span><span class="stat-unit">针</span></p>
+              </div>
+              <div class="stat stat-seg">
+                <p class="stat-label">所属色段</p>
+                <p class="stat-value"><span id="nextSegment">–</span><span class="stat-unit">段</span></p>
+              </div>
+              <div class="stat stat-repair">
+                <p class="stat-label">本次补绣落针</p>
+                <p class="stat-value"><span id="repairNeedles">–</span><span class="stat-unit">针</span></p>
+              </div>
+            </div>
+            <p id="planSummary" class="plan-summary"></p>
+            <dl class="meta-grid">
+              <div><dt>文件总落针</dt><dd id="metaTotal">–</dd></div>
+              <div><dt>已完成落针 K</dt><dd id="metaCompleted">–</dd></div>
+              <div><dt>接针起点（mm）</dt><dd id="metaJoinStart">–</dd></div>
+              <div><dt>下一针落点（mm）</dt><dd id="metaNextPoint">–</dd></div>
+              <div><dt>原点抬针定位跳针</dt><dd id="metaPosJumps">–</dd></div>
+              <div><dt>后缀保留换色</dt><dd id="metaSuffixCc">–</dd></div>
+            </dl>
+            <div class="download-row">
+              <button type="button" id="downloadBtn" class="btn btn-download">
+                <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                下载补绣 DST
+              </button>
+              <span id="downloadStatus" class="download-status"></span>
+            </div>
+            <div id="chainBox" class="chain-box" hidden>
+              <p>✅ 补绣件已生成并下载。它自带原针号 / 色段基准，可在无原档的补绣台再次续绣。</p>
+              <button type="button" id="loadRepairBtn" class="btn btn-ghost">把刚下载的补绣件载入本台，演练二次断线</button>
+            </div>
+          </div>
+
+          <div class="card preview-card">
+            <div class="preview-head">
+              <h2 class="card-title"><span class="title-dot"></span>针迹预览与接针路径</h2>
+              <span class="preview-unit">坐标单位：0.1 mm（图中已换算显示）</span>
+            </div>
+            <div class="svg-wrap">
+              <svg id="previewSvg" viewBox="0 0 760 460" role="img" aria-label="DST 针迹与补绣接针路径预览"></svg>
+            </div>
+            <div id="legend" class="legend"></div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title"><span class="title-dot"></span>色段明细</h2>
+            <div class="table-wrap">
+              <table class="seg-table">
+                <thead>
+                  <tr>
+                    <th>原花样色段</th>
+                    <th>本文件色段</th>
+                    <th>原花样针号范围</th>
+                    <th>落针数</th>
+                    <th>段末换色</th>
+                  </tr>
+                </thead>
+                <tbody id="segTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <details class="card api-docs">
+            <summary>API 与命令行调用示例（供集成 / 验收）</summary>
+            <div class="api-body">
+              <p>分析（返回 JSON，含下一针针号、色段、预览数据）：</p>
+              <pre><code>curl -F "file=@samples/demo_flat.dst" \
+     -F "needle_count=28" \
+     http://localhost:8000/api/analyze</code></pre>
+              <p>下载补绣 DST（成功直接返回二进制；元信息在 <code>X-GSB-*</code> 响应头；截断返回 422 与位置 JSON）：</p>
+              <pre><code>curl -F "file=@samples/demo_flat.dst" \
+     -F "needle_count=28" \
+     -D repair_headers.txt -o repair.dst \
+     http://localhost:8000/api/repair
+cat repair_headers.txt</code></pre>
+              <p>二次续绣：把上一轮下载的 <code>repair_*.dst</code> 当作 file，<code>needle_count</code> 填本轮落针数即可。</p>
+            </div>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>GSB 绣花断线补绣台 · 纯 Python 标准库实现，无第三方运行时依赖 ·
+       <code>docker compose up --build</code> 一键启动 · 服务默认监听 0.0.0.0:8000</p>
+  </footer>
+
+  <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>

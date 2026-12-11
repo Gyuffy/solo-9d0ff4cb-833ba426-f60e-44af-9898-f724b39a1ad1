@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.log
+.DS_Store
+# 本地临时下载 / 输出
+/tmp/
+repair_*.dst
+补绣_*.dst

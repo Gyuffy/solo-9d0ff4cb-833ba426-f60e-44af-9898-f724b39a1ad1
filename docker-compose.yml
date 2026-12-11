@@ -1,0 +1,24 @@
+services:
+  repair-station:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: gsb-embroidery-repair-station:1.0.0
+    container_name: gsb-embroidery-repair-station
+    # 宿主机 8000 → 容器 8000；如端口被占用可改成 "18000:8000"
+    ports:
+      - "8000:8000"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8000"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"
+      interval: 10s
+      timeout: 5s
+      start_period: 3s
+      retries: 5

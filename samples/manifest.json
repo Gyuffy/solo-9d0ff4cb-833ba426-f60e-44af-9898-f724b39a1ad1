@@ -1,0 +1,218 @@
+{
+  "manifest_version": 1,
+  "unit": "0.1mm",
+  "counting_convention": "落针数=文件内普通落针记录的已完成条数；跳针/换色/结束不计。填入 K 后下一针为该文件第 K+1 针；补绣文件头部 GSB-BASE-* 给出其在原花样中的针号/色段基准。",
+  "samples": [
+    {
+      "file": "demo_flat.dst",
+      "title": "平绣演示花样（3 色段 · 含跳针与换色）",
+      "kind": "good",
+      "description": "红色正方形轮廓 → 蓝色带跳针缺口的圆弧 → 绿色三角形；含原点抬针定位、2 次换色、7 条跳针记录，共 81 个落针。",
+      "size": 785,
+      "sha256": "4a5be96273e0b39e1171aa0d37839991efd1e2820b3791ad57e920b21c3474a3",
+      "counts": {
+        "needles": 81,
+        "records": 91,
+        "jumps": 7,
+        "color_changes": 2,
+        "segments": 3
+      },
+      "segments": [
+        {
+          "segment_no": 1,
+          "needle_start": 1,
+          "needle_end": 28,
+          "count": 28
+        },
+        {
+          "segment_no": 2,
+          "needle_start": 29,
+          "needle_end": 55,
+          "count": 27
+        },
+        {
+          "segment_no": 3,
+          "needle_start": 56,
+          "needle_end": 81,
+          "count": 26
+        }
+      ],
+      "presets": [
+        {
+          "label": "从头开始（落针数 0）",
+          "completed": 0,
+          "expect": {
+            "completed": 0,
+            "next_needle_no": 1,
+            "next_segment_no": 1,
+            "next_local_needle_no": 1
+          }
+        },
+        {
+          "label": "色段1恰好绣完（已落 28 针）",
+          "completed": 28,
+          "expect": {
+            "completed": 28,
+            "next_needle_no": 29,
+            "next_segment_no": 2,
+            "next_local_needle_no": 29
+          }
+        },
+        {
+          "label": "色段2 弧段A 后（已落 46 针）",
+          "completed": 46,
+          "expect": {
+            "completed": 46,
+            "next_needle_no": 47,
+            "next_segment_no": 2,
+            "next_local_needle_no": 47
+          }
+        },
+        {
+          "label": "色段2 中段（已落 40 针）",
+          "completed": 40,
+          "expect": {
+            "completed": 40,
+            "next_needle_no": 41,
+            "next_segment_no": 2,
+            "next_local_needle_no": 41
+          }
+        },
+        {
+          "label": "色段2恰好绣完（已落 55 针）",
+          "completed": 55,
+          "expect": {
+            "completed": 55,
+            "next_needle_no": 56,
+            "next_segment_no": 3,
+            "next_local_needle_no": 56
+          }
+        },
+        {
+          "label": "最后一针前（已落 80 针）",
+          "completed": 80,
+          "expect": {
+            "completed": 80,
+            "next_needle_no": 81,
+            "next_segment_no": 3,
+            "next_local_needle_no": 81
+          }
+        }
+      ]
+    },
+    {
+      "file": "demo_flat_repair_after28.dst",
+      "title": "一轮补绣件（第 28 针后断点 · 可用于二次续绣演练）",
+      "kind": "repair",
+      "description": "由 demo_flat.dst 在 28 针后生成的补绣 DST；头部内嵌 GSB-BASE-NEEDLE=29、GSB-BASE-SEGMENT=2。把它上传到没有原档和历史记录的补绣台，填入本轮落针数即可继续按原花样针号/色段续绣。",
+      "size": 689,
+      "sha256": "472e38393da6394ef11657b9b0d8a0f369a673105ceb464ccde490228e7d4976",
+      "provenance": {
+        "base_needle": 29,
+        "base_segment": 2,
+        "original_needles": 81,
+        "original_segments": 3
+      },
+      "counts": {
+        "needles": 53,
+        "records": 59
+      },
+      "presets": [
+        {
+          "label": "本轮 0 针（接原第 29 针 / 色段2）",
+          "completed": 0,
+          "expect": {
+            "completed": 0,
+            "next_needle_no": 29,
+            "next_segment_no": 2,
+            "next_local_needle_no": 1
+          }
+        },
+        {
+          "label": "本轮 10 针（→ 原第 39 针）",
+          "completed": 10,
+          "expect": {
+            "completed": 10,
+            "next_needle_no": 39,
+            "next_segment_no": 2,
+            "next_local_needle_no": 11
+          }
+        },
+        {
+          "label": "本轮 18 针（弧段A 完，接弧段B）",
+          "completed": 18,
+          "expect": {
+            "completed": 18,
+            "next_needle_no": 47,
+            "next_segment_no": 2,
+            "next_local_needle_no": 19
+          }
+        },
+        {
+          "label": "本轮 26 针（→ 原第 55 针）",
+          "completed": 26,
+          "expect": {
+            "completed": 26,
+            "next_needle_no": 55,
+            "next_segment_no": 2,
+            "next_local_needle_no": 27
+          }
+        },
+        {
+          "label": "本轮 27 针（色段2 绣完 → 原第 56 针 / 色段3）",
+          "completed": 27,
+          "expect": {
+            "completed": 27,
+            "next_needle_no": 56,
+            "next_segment_no": 3,
+            "next_local_needle_no": 28
+          }
+        }
+      ]
+    },
+    {
+      "file": "demo_flat_trunc_mid.dst",
+      "title": "截断副本 A：针步记录中间截断（2/3 字节）",
+      "kind": "truncated",
+      "description": "保留完整 512 字节头部、40 条完整记录与第 41 条记录的前 2 字节。",
+      "size": 634,
+      "sha256": "6a8dca0500ad308cb5d4144b7b951819c02c9d4c4d105e6948fea5a726397e40",
+      "truncation": {
+        "cut_bytes": 634,
+        "expected_position": {
+          "offset": 632,
+          "hex": "0x278",
+          "record_index": 40,
+          "bytes_available": 2,
+          "record_size": 3,
+          "header_size": 512,
+          "kind": "partial_record"
+        },
+        "message": "针步记录截断：第 41 条记录（记录序号 40，从 0 开始）只有 2 个字节，一条完整 DST 针步记录需要 3 字节。"
+      },
+      "presets": []
+    },
+    {
+      "file": "demo_flat_trunc_records.dst",
+      "title": "截断副本 B：完整记录边界截断（缺结束标记）",
+      "kind": "truncated",
+      "description": "保留完整头部与前 55 条完整记录，文件在第 55 条记录后结束，无 0xF3。",
+      "size": 677,
+      "sha256": "d15a1d9e0c4cfc0f4245c418c26f43f6f0f615c11374c4e9999df2b54dbcd6c9",
+      "truncation": {
+        "cut_bytes": 677,
+        "expected_position": {
+          "offset": 677,
+          "hex": "0x2A5",
+          "record_index": 55,
+          "bytes_available": 0,
+          "record_size": 3,
+          "header_size": 512,
+          "kind": "missing_end"
+        },
+        "message": "针步记录截断：已完整读到 55 条记录（文件偏移 677 处结束），但未遇到 DST 结束标记 0xF3，花样针步记录区被截断。"
+      },
+      "presets": []
+    }
+  ]
+}

@@ -213,6 +213,60 @@
         "message": "针步记录截断：已完整读到 55 条记录（文件偏移 677 处结束），但未遇到 DST 结束标记 0xF3，花样针步记录区被截断。"
       },
       "presets": []
+    },
+    {
+      "file": "stress_24k_6seg.dst",
+      "title": "压力样件：24000 落针 / 6 色段平绣花样",
+      "kind": "good",
+      "description": "每色段 4000 针、共 6 段 24000 个普通落针、5 次换色；用于工单台账 30+40 单、千次拆补、快照与整理的容量 / 内存验收剧情。",
+      "size": 76130,
+      "sha256": "89861091a3a4f985d3f42da333435443ab904675ecc5154719751ac2290a5b09",
+      "counts": {
+        "needles": 24000,
+        "records": 25206,
+        "jumps": 1200,
+        "color_changes": 5,
+        "segments": 6
+      },
+      "segments": [
+        {
+          "segment_no": 1,
+          "needle_start": 1,
+          "needle_end": 4000,
+          "count": 4000
+        },
+        {
+          "segment_no": 2,
+          "needle_start": 4001,
+          "needle_end": 8000,
+          "count": 4000
+        },
+        {
+          "segment_no": 3,
+          "needle_start": 8001,
+          "needle_end": 12000,
+          "count": 4000
+        },
+        {
+          "segment_no": 4,
+          "needle_start": 12001,
+          "needle_end": 16000,
+          "count": 4000
+        },
+        {
+          "segment_no": 5,
+          "needle_start": 16001,
+          "needle_end": 20000,
+          "count": 4000
+        },
+        {
+          "segment_no": 6,
+          "needle_start": 20001,
+          "needle_end": 24000,
+          "count": 4000
+        }
+      ],
+      "presets": []
     }
   ]
 }

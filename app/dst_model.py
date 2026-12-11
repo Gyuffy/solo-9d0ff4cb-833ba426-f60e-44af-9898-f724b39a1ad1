@@ -58,7 +58,7 @@ class DstTruncated(DstError):
         }
 
 
-@dataclass
+@dataclass(slots=True)
 class Stitch:
     """一条真正落针的针迹记录（一次 needle drop）。"""
 
@@ -69,7 +69,7 @@ class Stitch:
     y: int
 
 
-@dataclass
+@dataclass(slots=True)
 class Segment:
     """一个色段：两次换色指令之间的全部落针。"""
 
@@ -82,7 +82,7 @@ class Segment:
     color_change_record_index: int | None = None  # 段末的换色记录
 
 
-@dataclass
+@dataclass(slots=True)
 class DstDocument:
     data: bytes
     header: bytes
@@ -90,7 +90,7 @@ class DstDocument:
     records: list[Record]
     stitches: list[Stitch]
     segments: list[Segment]
-    cum_after: list[tuple[int, int]]   # 每条记录执行后的累计坐标
+    cum_after: tuple[tuple[int, int], ...]  # 每条记录执行后的累计坐标（紧凑元组）
     end_record: Record | None
     end_offset: int                    # 结束记录之后的文件偏移
     tail: bytes
@@ -279,7 +279,7 @@ def parse_dst(data: bytes | bytearray) -> DstDocument:
         records=records,
         stitches=stitches,
         segments=segments,
-        cum_after=cum_after,
+        cum_after=tuple(cum_after),
         end_record=end_record,
         end_offset=end_offset,
         tail=tail,

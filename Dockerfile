@@ -4,7 +4,8 @@ FROM python:3.11-slim
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     HOST=0.0.0.0 \
-    PORT=8000
+    PORT=8000 \
+    GSB_DATA_DIR=/data
 
 WORKDIR /app
 
@@ -12,6 +13,10 @@ WORKDIR /app
 COPY app ./app
 COPY web ./web
 COPY samples ./samples
+
+# 工单台账数据目录（由 docker-compose 命名卷挂载持久化）
+RUN mkdir -p /data
+VOLUME ["/data"]
 
 EXPOSE 8000
 

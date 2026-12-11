@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: gsb-embroidery-repair-station:1.0.0
+    image: gsb-embroidery-repair-station:2.0.0
     container_name: gsb-embroidery-repair-station
     # 宿主机 8000 → 容器 8000；如端口被占用可改成 "18000:8000"
     ports:
@@ -11,6 +11,11 @@ services:
     environment:
       HOST: "0.0.0.0"
       PORT: "8000"
+      # 工单台账持久化目录（容器内），配合下方命名卷落盘
+      GSB_DATA_DIR: "/data"
+    volumes:
+      # 工单 / 快照 / 花样落盘到命名卷，容器重启或强停后已确认数据不丢
+      - gsb-ledger-data:/data
     restart: unless-stopped
     healthcheck:
       test:
@@ -22,3 +27,7 @@ services:
       timeout: 5s
       start_period: 3s
       retries: 5
+
+volumes:
+  gsb-ledger-data:
+    name: gsb-ledger-data

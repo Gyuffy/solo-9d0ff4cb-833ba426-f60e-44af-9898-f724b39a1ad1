@@ -26,6 +26,7 @@ import base64
 import binascii
 import json
 import mimetypes
+import os
 import re
 import sys
 import traceback
@@ -35,6 +36,12 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from . import __version__
 from .dst_model import DstFormatError, DstTruncated
+from .ledger import (
+    BadInputError,
+    ConflictError,
+    LedgerStore,
+    NotFoundError,
+)
 from .repair import (
     NothingToRepairError,
     RepairInputError,
@@ -46,6 +53,7 @@ from .repair import (
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 SAMPLES_DIR = ROOT / "samples"
+DEFAULT_DATA_DIR = ROOT / "data"
 MAX_UPLOAD_BYTES = 64 * 1024 * 1024
 
 SAFE_SAMPLE_NAME = re.compile(r"^[A-Za-z0-9._\-一-龥]+$")
@@ -219,6 +227,22 @@ class RepairHandler(BaseHTTPRequestHandler):
             return b""
         return self.rfile.read(length)
 
+    def _read_json_object(self) -> dict:
+        body = self._read_body()
+        if not body:
+            raise BadInputError("请求体为空，需要 JSON 对象。")
+        try:
+            obj = json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise BadInputError(f"JSON 请求体无法解析: {exc}")
+        if not isinstance(obj, dict):
+            raise BadInputError("JSON 请求体必须是对象。")
+        return obj
+
+    @property
+    def store(self) -> LedgerStore:
+        return self.server.ledger_store  # type: ignore[attr-defined]
+
     def extract_upload(self, query: dict[str, list[str]]) -> tuple[str | None, bytes, int]:
         content_type = self.headers.get("Content-Type", "")
         body = self._read_body()
@@ -297,6 +321,9 @@ class RepairHandler(BaseHTTPRequestHandler):
             if path == "/app.js":
                 self.send_static(WEB_DIR / "app.js")
                 return
+            if path == "/ledger.js":
+                self.send_static(WEB_DIR / "ledger.js")
+                return
             if path == "/styles.css":
                 self.send_static(WEB_DIR / "styles.css")
                 return
@@ -312,6 +339,8 @@ class RepairHandler(BaseHTTPRequestHandler):
                     "version": __version__,
                     "dst_unit": "0.1mm",
                     "stateless": True,
+                    "ledger": True,
+                    "data_dir": str(self.store.root),
                 })
                 return
             if path == "/api/samples":
@@ -325,10 +354,63 @@ class RepairHandler(BaseHTTPRequestHandler):
                     return
                 self.send_static(SAMPLES_DIR / name, download_name=name)
                 return
+            if self._handle_ledger_get(path):
+                return
             self.send_error_json(404, "NOT_FOUND", f"路径不存在: {path}")
+        except NotFoundError as exc:
+            self.send_error_json(404, "NOT_FOUND", str(exc))
+        except ConflictError as exc:
+            self.send_error_json(409, "CONFLICT", str(exc))
+        except BadInputError as exc:
+            self.send_error_json(400, "BAD_REQUEST", str(exc))
         except Exception as exc:  # pragma: no cover - 兜底
             traceback.print_exc()
             self.send_error_json(500, "INTERNAL", f"服务器内部错误: {exc}")
+
+    # ---- 台账路由（GET / 下载）----
+    def _handle_ledger_get(self, path: str) -> bool:
+        m = re.fullmatch(r"/api/orders(/([^/]+))?", path)
+        if m:
+            if m.group(2):
+                self.send_json({"ok": True, "order": self.store.get_order(m.group(2))})
+            else:
+                self.send_json({"ok": True, "orders": self.store.list_orders()})
+            return True
+        if path == "/api/snapshots":
+            self.send_json({"ok": True, "snapshots": self.store.list_snapshots()})
+            return True
+        m = re.fullmatch(r"/api/snapshots/([^/]+)", path)
+        if m:
+            self.send_json({"ok": True, "snapshot": self.store.get_snapshot(m.group(1))})
+            return True
+        m = re.fullmatch(r"/api/orders/([^/]+)/repair", path)
+        if m:
+            out, meta = self.store.order_repair(m.group(1))
+            self.send_bytes(out, extra_headers=self._repair_headers(meta),
+                            download_name=meta["filename"])
+            return True
+        m = re.fullmatch(r"/api/snapshots/([^/]+)/orders/([^/]+)/repair", path)
+        if m:
+            out, meta = self.store.snapshot_repair(m.group(1), m.group(2))
+            self.send_bytes(out, extra_headers=self._repair_headers(meta),
+                            download_name=meta["filename"])
+            return True
+        if path == "/api/stats":
+            self.send_json({"ok": True, "stats": self.store.stats()})
+            return True
+        return False
+
+    @staticmethod
+    def _repair_headers(meta: dict) -> dict:
+        return {
+            "X-GSB-OK": "1",
+            "X-GSB-Completed": str(meta["completed"]),
+            "X-GSB-Next-Needle": str(meta["next_needle_no"]),
+            "X-GSB-Next-Segment": str(meta["next_segment_no"]),
+            "X-GSB-Base-Needle": str(meta["new_base_needle"]),
+            "X-GSB-Base-Segment": str(meta["new_base_segment"]),
+            "X-GSB-Repair-Needles": str(meta["repair_needles"]),
+        }
 
     def do_POST(self) -> None:  # noqa: N802
         try:
@@ -375,29 +457,92 @@ class RepairHandler(BaseHTTPRequestHandler):
                 except RepairInputError as exc:
                     self.send_error_json(400, "BAD_REQUEST", str(exc))
                     return
-                headers = {
-                    "X-GSB-OK": "1",
-                    "X-GSB-Completed": str(meta["completed"]),
-                    "X-GSB-Next-Needle": str(meta["next_needle_no"]),
-                    "X-GSB-Next-Segment": str(meta["next_segment_no"]),
-                    "X-GSB-Base-Needle": str(meta["new_base_needle"]),
-                    "X-GSB-Base-Segment": str(meta["new_base_segment"]),
-                    "X-GSB-Repair-Needles": str(meta["repair_needles"]),
-                }
                 self.send_bytes(
                     out,
                     content_type="application/octet-stream",
-                    extra_headers=headers,
+                    extra_headers=self._repair_headers(meta),
                     download_name=meta["filename"],
                 )
                 return
 
+            if self._handle_ledger_post(path, query):
+                return
+
             self.send_error_json(404, "NOT_FOUND", f"路径不存在: {path}")
-        except RepairInputError as exc:
+        except (BadInputError, RepairInputError) as exc:
             self.send_error_json(400, "BAD_REQUEST", str(exc))
+        except ConflictError as exc:
+            self.send_error_json(409, "CONFLICT", str(exc))
+        except NotFoundError as exc:
+            self.send_error_json(404, "NOT_FOUND", str(exc))
+        except DstTruncated as exc:
+            self.send_error_json(
+                422, "DST_TRUNCATED", exc.message,
+                extra={"position": exc.position, "downloadable": False},
+            )
+        except DstFormatError as exc:
+            self.send_error_json(400, "DST_FORMAT", str(exc))
         except Exception as exc:  # pragma: no cover - 兜底
             traceback.print_exc()
             self.send_error_json(500, "INTERNAL", f"服务器内部错误: {exc}")
+
+    # ---- 台账路由（POST）----
+    def _handle_ledger_post(self, path: str, query: dict) -> bool:
+        if path == "/api/orders":
+            content_type = self.headers.get("Content-Type", "")
+            if content_type.lower().startswith("multipart/form-data"):
+                form = parse_multipart(self._read_body(), content_type)
+                up = form["files"].get("file") or next(iter(form["files"].values()), None)
+                if up is None:
+                    raise BadInputError("未找到上传的花样文件（multipart 字段名应为 file）。")
+                filename, _ctype, data = up
+                machine = form["fields"].get("machine")
+            else:
+                obj = self._read_json_object()
+                b64 = obj.get("content_base64") or obj.get("data_base64") or obj.get("base64")
+                if not b64:
+                    raise BadInputError("JSON 请求缺少 content_base64 字段。")
+                try:
+                    data = base64.b64decode(str(b64), validate=True)
+                except (ValueError, binascii.Error) as exc:
+                    raise BadInputError(f"content_base64 不是合法 Base64: {exc}")
+                filename = obj.get("filename") or "upload.dst"
+                machine = obj.get("machine")
+            if not data:
+                raise BadInputError("上传的文件内容为空。")
+            order = self.store.create_order(data, filename, machine)
+            self.send_json({"ok": True, "order": order}, status=201)
+            return True
+
+        m = re.fullmatch(r"/api/orders/([^/]+)/updates", path)
+        if m:
+            obj = self._read_json_object()
+            order = self.store.update_order(
+                m.group(1), obj.get("stitched"), obj.get("ripped")
+            )
+            self.send_json({"ok": True, "order": order})
+            return True
+
+        m = re.fullmatch(r"/api/orders/([^/]+)/close", path)
+        if m:
+            order = self.store.close_order(m.group(1))
+            self.send_json({"ok": True, "order": order})
+            return True
+
+        if path == "/api/snapshots":
+            obj = {}
+            if (self.headers.get("Content-Type", "").lower().startswith("application/json")
+                    and int(self.headers.get("Content-Length") or 0) > 0):
+                obj = self._read_json_object()
+            snapshot = self.store.create_snapshot(obj.get("note"))
+            self.send_json({"ok": True, "snapshot": snapshot}, status=201)
+            return True
+
+        if path == "/api/cleanup":
+            report = self.store.cleanup()
+            self.send_json({"ok": True, "cleanup": report})
+            return True
+        return False
 
 
 def _rfc5987(name: str) -> str:
@@ -406,25 +551,37 @@ def _rfc5987(name: str) -> str:
     return quote(name, safe="")
 
 
-def create_server(host: str = "0.0.0.0", port: int = 8000) -> ThreadingHTTPServer:
+def create_server(
+    host: str = "0.0.0.0", port: int = 8000,
+    data_dir: str | os.PathLike[str] | None = None,
+) -> ThreadingHTTPServer:
     server = ThreadingHTTPServer((host, port), RepairHandler)
     server.daemon_threads = True
+    server.ledger_store = LedgerStore(data_dir or os.environ.get(
+        "GSB_DATA_DIR", str(DEFAULT_DATA_DIR)
+    ))
     return server
 
 
 def main(argv: list[str] | None = None) -> int:
     import argparse
-    import os
 
     parser = argparse.ArgumentParser(description="GSB 绣花断线补绣台")
     parser.add_argument("--host", default=os.environ.get("HOST", "0.0.0.0"))
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
+    parser.add_argument(
+        "--data-dir",
+        default=os.environ.get("GSB_DATA_DIR", str(DEFAULT_DATA_DIR)),
+        help="工单台账数据目录（环境变量 GSB_DATA_DIR）。",
+    )
     args = parser.parse_args(argv)
 
-    server = create_server(args.host, args.port)
+    server = create_server(args.host, args.port, args.data_dir)
     sys.stderr.write(
         f"GSB 绣花断线补绣台 v{__version__} 启动: http://{args.host}:{args.port}\n"
-        f"  静态界面: /   API: /api/analyze  /api/repair  样例: /api/samples\n"
+        f"  静态界面: /   单文件 API: /api/analyze  /api/repair\n"
+        f"  工单台账: /api/orders  /api/snapshots  /api/cleanup\n"
+        f"  数据目录: {server.ledger_store.root}\n"
     )
     try:
         server.serve_forever()

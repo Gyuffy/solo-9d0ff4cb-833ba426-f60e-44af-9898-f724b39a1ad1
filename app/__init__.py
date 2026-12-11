@@ -4,4 +4,4 @@
 附带无依赖的 Web 界面与 Docker Compose 部署文件。
 """
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"

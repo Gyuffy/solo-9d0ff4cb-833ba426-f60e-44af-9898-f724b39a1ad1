@@ -32,6 +32,144 @@
   </header>
 
   <main class="container">
+    <div class="view-tabs" role="tablist" aria-label="工作台切换">
+      <button type="button" id="tabLedger" class="view-tab active" role="tab"
+              aria-selected="true" aria-controls="viewLedger">机台工单台账</button>
+      <button type="button" id="tabSingle" class="view-tab" role="tab"
+              aria-selected="false" aria-controls="viewSingle">单文件补绣（原页）</button>
+    </div>
+
+    <!-- ================= 视图 A：机台工单台账 ================= -->
+    <section id="viewLedger" class="view-pane" role="tabpanel">
+      <div class="layout">
+        <div class="col-left">
+          <div class="card">
+            <h2 class="card-title"><span class="title-dot"></span>开单 · 上传平绣 DST</h2>
+            <div id="dzOrder" class="dropzone" role="button" tabindex="0"
+                 aria-label="选择或拖入 DST 以开工单">
+              <svg viewBox="0 0 48 48" class="dz-icon" aria-hidden="true">
+                <path d="M24 30 V10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M15 19 L24 10 L33 19" stroke="currentColor" stroke-width="2.4" fill="none"
+                      stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M9 30 V38 a3 3 0 0 0 3 3 h24 a3 3 0 0 0 3-3 v-8"
+                      stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+              </svg>
+              <p class="dz-text">点击选择，或把 <strong>.dst</strong> 花样拖到这里开单</p>
+              <p class="dz-hint">开单后落针累计从 0 计；花样按内容哈希去重保存，截断 / 非 DST 直接拒收且不落盘。</p>
+              <input type="file" id="orderFileInput" accept=".dst,application/octet-stream" hidden />
+            </div>
+            <div class="form-row">
+              <label for="orderMachine">机台号（可选）</label>
+              <input type="text" id="orderMachine" maxlength="64" placeholder="如 M-07" />
+            </div>
+            <div id="orderFileInfo" class="file-info" hidden>
+              <div class="file-info-row">
+                <div class="file-meta">
+                  <p id="orderFileName" class="file-name"></p>
+                  <p id="orderFileSize" class="file-size"></p>
+                </div>
+              </div>
+            </div>
+            <button type="button" id="createOrderBtn" class="btn btn-primary">上传并开单</button>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title"><span class="title-dot"></span>交班快照与在线整理</h2>
+            <div class="form-row">
+              <label for="snapNote">快照备注（可选）</label>
+              <input type="text" id="snapNote" maxlength="200" placeholder="如 夜班 22:00 交班" />
+            </div>
+            <div class="btn-row">
+              <button type="button" id="createSnapshotBtn" class="btn btn-secondary">建交班快照</button>
+              <button type="button" id="cleanupBtn" class="btn btn-ghost">在线整理回收</button>
+              <button type="button" id="refreshLedgerBtn" class="btn btn-ghost">刷新台账</button>
+            </div>
+            <p class="count-hint">
+              快照冻结当刻全部工单：之后可查当刻各单、下当刻未完单的补绣件，不受后续拆补 / 结单 / 整理影响。
+              整理只回收无任何未完单与快照补绣需要的花样和旧记录。
+            </p>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title"><span class="title-dot"></span>数据目录占用</h2>
+            <pre id="statsBox" class="stats-box">加载中…</pre>
+          </div>
+        </div>
+
+        <div class="col-right">
+          <div class="card">
+            <div class="plan-head">
+              <h2 class="card-title"><span class="title-dot"></span>工单台账</h2>
+              <span id="orderSummary" class="status-pill">—</span>
+            </div>
+            <div class="table-wrap ledger-wrap">
+              <table class="seg-table ledger-table">
+                <thead>
+                  <tr>
+                    <th>工单号</th><th>机台</th><th>花样</th><th>状态</th>
+                    <th>累计 / 总针</th><th>下一针</th><th>色段</th><th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="orderTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" id="orderDetailCard" hidden>
+            <div class="plan-head">
+              <h2 class="card-title"><span class="title-dot"></span>工单详情 <span id="detailOrderId"></span></h2>
+              <span id="detailStatus" class="status-pill"></span>
+            </div>
+            <dl class="meta-grid" id="detailMeta"></dl>
+            <div id="updateBox" class="update-box">
+              <div class="count-input-row">
+                <label>实绣 <input type="number" id="stitchInput" min="0" step="1" value="0" inputmode="numeric" /></label>
+                <label>拆退 <input type="number" id="ripInput" min="0" step="1" value="0" inputmode="numeric" /></label>
+                <button type="button" id="submitUpdateBtn" class="btn btn-primary">登记更新</button>
+                <button type="button" id="detailCloseBtn" class="btn btn-ghost">结单停用</button>
+                <button type="button" id="detailRepairBtn" class="btn btn-download">下补绣件</button>
+              </div>
+              <p class="count-hint">新累计 = 当前累计 + 实绣 − 拆退；拆退过头、越界或改动停用单都会被拒收，现态不变。</p>
+            </div>
+            <h3 class="sub-title">最近登记</h3>
+            <div class="table-wrap">
+              <table class="seg-table mini-table">
+                <thead><tr><th>序号区间</th><th>时间 (UTC)</th><th>实绣</th><th>拆退</th><th>累计</th></tr></thead>
+                <tbody id="eventTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title"><span class="title-dot"></span>交班快照</h2>
+            <div class="table-wrap">
+              <table class="seg-table mini-table">
+                <thead><tr><th>快照号</th><th>建立时间 (UTC)</th><th>备注</th><th>工单数</th><th>未完单</th><th>操作</th></tr></thead>
+                <tbody id="snapshotTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" id="snapshotDetailCard" hidden>
+            <div class="plan-head">
+              <h2 class="card-title"><span class="title-dot"></span>快照 <span id="snapshotDetailId"></span> 当刻工单</h2>
+            </div>
+            <div class="table-wrap ledger-wrap">
+              <table class="seg-table ledger-table">
+                <thead>
+                  <tr><th>工单号</th><th>机台</th><th>状态</th><th>当刻累计</th>
+                      <th>下一针</th><th>色段</th><th>当刻补绣件</th></tr>
+                </thead>
+                <tbody id="snapshotOrderBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 视图 B：原单文件补绣 ================= -->
+    <section id="viewSingle" class="view-pane" role="tabpanel" hidden>
     <ol class="steps" aria-label="操作流程">
       <li><span class="step-no">1</span>上传 Tajima DST 花样</li>
       <li class="step-sep" aria-hidden="true">→</li>
@@ -230,7 +368,7 @@ cat repair_headers.txt</code></pre>
           </details>
         </div>
       </section>
-    </div>
+    </section>
   </main>
 
   <footer class="footer">
@@ -239,6 +377,7 @@ cat repair_headers.txt</code></pre>
   </footer>
 
   <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
+  <script src="/ledger.js" defer></script>
   <script src="/app.js" defer></script>
 </body>
 </html>

@@ -11,3 +11,5 @@ tests/
 scripts/
 *.log
 .DS_Store
+data/
+

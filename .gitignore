@@ -8,3 +8,6 @@ venv/
 /tmp/
 repair_*.dst
 补绣_*.dst
+# 工单台账运行数据目录（持久化落盘，不入库）
+/data/
+data/

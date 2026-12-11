@@ -230,6 +230,37 @@ def main() -> None:
     rec_contract = truncation_contract(good, cut_rec)
     print("demo_flat_trunc_records.dst:", rec_contract["expected_position"])
 
+    # 24000 针 / 6 色段压力样件（工单台账容量 / 内存验收用），由独立模块确定性生成
+    from scripts.build_stress_sample import main as build_stress
+    stress_path = build_stress()
+    stress_doc = parse_dst(stress_path.read_bytes())
+    stress_entry = {
+        "file": stress_path.name,
+        "title": "压力样件：24000 落针 / 6 色段平绣花样",
+        "kind": "good",
+        "description": (
+            "每色段 4000 针、共 6 段 24000 个普通落针、5 次换色；"
+            "用于工单台账 30+40 单、千次拆补、快照与整理的容量 / 内存验收剧情。"
+        ),
+        "size": stress_path.stat().st_size,
+        "sha256": sha256_file(stress_path),
+        "counts": {
+            "needles": len(stress_doc.stitches),
+            "records": len(stress_doc.records),
+            "jumps": sum(1 for r in stress_doc.records if r.kind == KIND_JUMP),
+            "color_changes": sum(
+                1 for r in stress_doc.records if r.kind == KIND_COLOR_CHANGE
+            ),
+            "segments": len(stress_doc.segments),
+        },
+        "segments": [
+            {"segment_no": s.no, "needle_start": s.needle_start,
+             "needle_end": s.needle_end, "count": s.count}
+            for s in stress_doc.segments
+        ],
+        "presets": [],
+    }
+
     manifest = {
         "manifest_version": 1,
         "unit": "0.1mm",
@@ -331,6 +362,7 @@ def main() -> None:
                 "truncation": rec_contract,
                 "presets": [],
             },
+            stress_entry,
         ],
     }
     (SAMPLES / "manifest.json").write_text(

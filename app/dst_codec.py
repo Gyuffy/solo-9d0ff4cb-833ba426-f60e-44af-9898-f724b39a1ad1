@@ -22,8 +22,6 @@ DST 针步记录固定为 3 字节，位移采用权重 81 / 27 / 9 / 3 / 1 的�
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 HEADER_SIZE = 512
 """DST 头部固定 512 字节，针步记录区从偏移 512 开始。"""
 
@@ -251,9 +249,39 @@ def build_header(fields: list[tuple[str, str]]) -> bytes:
     return raw + b" " * (HEADER_SIZE - len(raw))
 
 
-@dataclass(frozen=True)
 class Record:
-    """一条已解析的 3 字节记录。"""
+    """一条已解析的 3 字节记录（冻结 + 槽位）。
+
+    使用 ``__slots__``：2.4 万针花样含约 2.5 万条记录，槽位可避免每条记录
+    都携带实例字典，明显压低解析 / 补绣时的峰值内存。
+    """
+
+    __slots__ = (
+        "index", "offset", "raw", "b0", "b1", "b2",
+        "dx", "dy", "kind", "x_after", "y_after",
+    )
+
+    def __init__(self, index: int, offset: int, raw: bytes, b0: int, b1: int,
+                 b2: int, dx: int, dy: int, kind: str,
+                 x_after: int, y_after: int) -> None:
+        object.__setattr__(self, "index", index)
+        object.__setattr__(self, "offset", offset)
+        object.__setattr__(self, "raw", raw)
+        object.__setattr__(self, "b0", b0)
+        object.__setattr__(self, "b1", b1)
+        object.__setattr__(self, "b2", b2)
+        object.__setattr__(self, "dx", dx)
+        object.__setattr__(self, "dy", dy)
+        object.__setattr__(self, "kind", kind)
+        object.__setattr__(self, "x_after", x_after)
+        object.__setattr__(self, "y_after", y_after)
+
+    def __setattr__(self, name: str, value: object) -> None:
+        raise AttributeError(f"Record 是不可变对象，不能赋值 {name}")
+
+    def __repr__(self) -> str:
+        return (f"Record(index={self.index}, kind={self.kind!r}, "
+                f"dx={self.dx}, dy={self.dy})")
 
     index: int          # 针步记录区中的序号（从 0 开始）
     offset: int         # 在整个 DST 文件中的字节偏移
